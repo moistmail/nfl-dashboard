@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>NFL Prediction Model — Enhanced Analytics Hub</title>
+<meta name="theme-color" content="#0b0f15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NFL Model">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
 :root{
@@ -21,10 +29,10 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14.5px;line-height:1.45}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14.5px;line-height:1.45;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
 [hidden]{display:none!important}
-.wrap{max-width:1100px;margin:0 auto;padding:0 18px 64px}
-header.top{padding-top:20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,15,21,.95);backdrop-filter:blur(10px);z-index:20}
+.wrap{max-width:1100px;margin:0 auto;padding:0 18px calc(64px + env(safe-area-inset-bottom))}
+header.top{padding-top:calc(18px + env(safe-area-inset-top));border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,15,21,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);z-index:20}
 .top-row{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:10px}
 .brand h1{font-weight:700;font-size:21px;letter-spacing:-.02em;margin:0}
@@ -125,10 +133,39 @@ details.settings summary{cursor:pointer;font-weight:600;font-size:15px}
 .gloss{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px 24px}
 .gloss dt{font-weight:600} .gloss dd{margin:2px 0 0;color:var(--muted);font-size:13.5px}
 #err{background:var(--bad-bg);border:1px solid rgba(255,128,120,.4);color:var(--bad);padding:11px 14px;border-radius:9px;margin-top:14px;font-size:13.5px}
+.ios-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid rgba(92,200,220,.35);border-radius:10px;padding:10px 13px;margin-top:12px;font-size:13px;color:var(--ink)}
+.ios-banner b{color:var(--model)}
+.ios-banner button{background:transparent;border:0;color:var(--muted);font-size:18px;line-height:1;padding:2px 6px;cursor:pointer}
+nav.mob-tabs{display:none}
 @media (max-width:780px){
-  .game{grid-template-columns:1fr;gap:12px}
+  .game{grid-template-columns:minmax(0,1fr);gap:12px}
   .g-when{flex-direction:row;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
-  .two-col{grid-template-columns:1fr}
+  .two-col{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:720px){
+  .wrap{padding:0 12px calc(92px + env(safe-area-inset-bottom))}
+  header.top{padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:10px}
+  .brand h1{font-size:18px}
+  .badge-ver{font-size:10px;padding:2px 6px}
+  .stamp{font-size:11.5px;width:100%}
+  .top-right{width:100%;justify-content:space-between;gap:6px}
+  nav.tabs{display:none}
+  .game{padding:13px 14px}
+  .sc{grid-template-columns:minmax(0,1fr) repeat(var(--cols),44px);gap:4px}
+  .n{font-size:16px}
+  .chip{white-space:normal;line-height:1.3;border-radius:12px}
+  select,input[type=number],input[type=text]{font-size:16px;max-width:100%}
+  nav.mob-tabs{
+    display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;
+    background:rgba(13,18,27,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+    border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+  nav.mob-tabs button{
+    background:transparent;border:0;color:var(--muted);font:500 10.5px var(--body);
+    display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;cursor:pointer;
+  }
+  nav.mob-tabs button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  nav.mob-tabs button[aria-selected="true"]{color:var(--model);font-weight:600}
 }
 </style>
 <script src="data/dashboard_data.js" onerror="window.__NFL_DATA__=null"></script>
@@ -160,6 +197,10 @@ details.settings summary{cursor:pointer;font-weight:600;font-size:15px}
   </header>
 
   <div id="err" hidden></div>
+  <div id="ios-install" class="ios-banner" hidden>
+    <span><b>Install as iPhone App:</b> Tap Safari's Share icon (↑) → <b>Add to Home Screen</b> for full-screen mode.</span>
+    <button type="button" id="ios-close" aria-label="Dismiss">×</button>
+  </div>
 
   <!-- ================= THIS WEEK ================= -->
   <section id="view-week">
@@ -331,6 +372,14 @@ details.settings summary{cursor:pointer;font-weight:600;font-size:15px}
     <p class="note" style="margin-top:8px">Changes apply instantaneously across This Week, Power Ratings, and Multi-Season Backtest, and save locally in this browser.</p>
   </details>
 </div>
+
+<nav class="mob-tabs" role="tablist" aria-label="Mobile Navigation">
+  <button role="tab" id="mtab-week" data-view="week" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Week</span></button>
+  <button role="tab" id="mtab-ratings" data-view="ratings" aria-selected="false"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Ratings</span></button>
+  <button role="tab" id="mtab-results" data-view="results" aria-selected="false"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Backtest</span></button>
+  <button role="tab" id="mtab-audit" data-view="audit" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.8 5.5 21l2-7.8L2 9h7z"/></svg><span>Upgrades</span></button>
+  <button role="tab" id="mtab-glossary" data-view="glossary" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Glossary</span></button>
+</nav>
 
 <script>
 (function(){
@@ -850,11 +899,14 @@ function syncEpaBtn(){
 function renderAll(){ syncEpaBtn(); build(); renderWeek(); renderRatings(); renderResults(); }
 function show(view){
   ["week","ratings","results","audit","glossary"].forEach(function(v){
-    $("view-"+v).hidden=v!==view; $("tab-"+v).setAttribute("aria-selected",String(v===view));
+    $("view-"+v).hidden=v!==view;
+    $("tab-"+v).setAttribute("aria-selected",String(v===view));
+    var mb=$("mtab-"+v); if(mb) mb.setAttribute("aria-selected",String(v===view));
   });
   try{localStorage.setItem("nflm-view-v3",view)}catch(e){}
+  window.scrollTo({top:0,behavior:"instant"});
 }
-document.querySelectorAll("nav.tabs button").forEach(function(b){ b.addEventListener("click",function(){show(b.dataset.view)}) });
+document.querySelectorAll("nav.tabs button, nav.mob-tabs button").forEach(function(b){ b.addEventListener("click",function(){show(b.dataset.view)}) });
 
 $("week-select").addEventListener("change",function(e){ selWeek=+e.target.value; renderWeek(); });
 $("week-sort").addEventListener("change",function(e){ weekSort=e.target.value; renderWeek(); });
@@ -965,6 +1017,24 @@ if(window.__NFL_DATA__&&window.__NFL_DATA__.games){
 } else {
   fetchLive();
 }
+
+// iOS Safari Add-to-Home-Screen hint (only shown on iPhone/iPad Safari when not already installed)
+(function(){
+  var ua=navigator.userAgent||"";
+  var isIOS=/iPhone|iPad|iPod/i.test(ua);
+  var isStandalone=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);
+  var dismissed=false; try{dismissed=localStorage.getItem("nflm-ios-dismiss")==="1"}catch(e){}
+  if(isIOS&&!isStandalone&&!dismissed){
+    $("ios-install").hidden=false;
+    $("ios-close").addEventListener("click",function(){
+      $("ios-install").hidden=true;
+      try{localStorage.setItem("nflm-ios-dismiss","1")}catch(e){}
+    });
+  }
+  if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  }
+})();
 })();
 </script>
 </body>
