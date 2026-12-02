@@ -1,0 +1,80 @@
+name: Update NFL Prediction Model & Dashboard
+
+on:
+  schedule:
+    # Tuesday 14:00 UTC (6:00 AM PT / 9:00 AM ET) — after Monday Night Football & nflverse EPA updates
+    - cron: "0 14 * * 2"
+    # Friday 16:00 UTC (8:00 AM PT / 11:00 AM ET) — after Thursday Night Football & injury/QB updates
+    - cron: "0 16 * * 5"
+    # Sunday 15:00 UTC (7:00 AM PT / 10:00 AM ET) — pre-kickoff refresh (+ live odds if ODDS_API_KEY secret is set)
+    - cron: "0 15 * * 0"
+  workflow_dispatch:
+    inputs:
+      fetch_odds:
+        description: "Pull live consensus odds from The Odds API (costs 3 credits; requires ODDS_API_KEY secret)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nfl-model-update
+  cancel-in-progress: false
+
+jobs:
+  update-model:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "pipeline/requirements.txt"
+
+      - name: Install Python dependencies
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Cache historical nflverse EPA CSVs
+        uses: actions/cache@v4
+        with:
+          path: data/cache
+          key: nflverse-epa-cache-v1-${{ github.run_id }}
+          restore-keys: |
+            nflverse-epa-cache-v1-
+
+      - name: Run NFL Model Pipeline (Power Ratings + EPA + QB)
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          MANUAL_FETCH_ODDS: ${{ inputs.fetch_odds }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          ARGS=""
+          # Pull live odds only on Sunday morning schedule or manual trigger when ODDS_API_KEY is configured
+          if [ -n "$ODDS_API_KEY" ] && { [ "$MANUAL_FETCH_ODDS" = "true" ] || [ "$EVENT_SCHEDULE" = "0 15 * * 0" ]; }; then
+            ARGS="--fetch-odds"
+            echo "Live Odds API enabled for this run."
+          else
+            echo "Running free nflverse + EPA + QB update (no Odds API credits spent)."
+          fi
+          python pipeline/nfl_pipeline.py $ARGS
+
+      - name: Publish index.html for GitHub Pages
+        run: cp nfl-prediction-model.html index.html
+
+      - name: Commit and push updated data & dashboard
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html data/dashboard_data.json data/dashboard_data.js data/predictions_current_week.csv data/power_ratings.csv data/snapshots/
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+          else
+            git commit -m "Update NFL model predictions & EPA ratings [skip ci]"
+            git push
+          fi
