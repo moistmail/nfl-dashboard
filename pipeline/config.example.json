@@ -1,0 +1,4 @@
+{
+  "odds_api_key": "PASTE_YOUR_THE_ODDS_API_KEY_HERE",
+  "note": "Copy this file to config.local.json (never commit config.local.json) or set the ODDS_API_KEY environment variable."
+}
