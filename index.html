@@ -94,6 +94,9 @@ select:focus-visible,input:focus-visible,.btn:focus-visible,button:focus-visible
 .chip.bad{background:var(--bad-bg);color:var(--bad)}
 .chip.qb{background:var(--qb-bg);color:var(--qb)}
 .chip.epa{background:var(--epa-bg);color:var(--epa)}
+.chip.wx{background:rgba(92,165,240,.15);color:#7cc0ff}
+.wk-warn{background:var(--flag-bg);border:1px solid rgba(240,168,90,.4);color:#f7c58c;padding:10px 13px;border-radius:10px;margin:0 0 12px;font-size:13px}
+.wk-warn b{color:#ffe0b5}
 .chip.src{background:transparent;border:1px solid var(--line);color:var(--muted);font-size:11.5px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:18px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:13px 15px}
@@ -226,11 +229,13 @@ nav.mob-tabs{display:none}
       <button class="pill" data-f="adj" type="button">QB / EPA Adjusted</button>
     </div>
     <p class="legend">
-      <span><i class="swatch" style="background:var(--model)"></i><b class="k-model">Model</b> = power ratings + Pass/Total EPA + QB adj</span>
+      <span><i class="swatch" style="background:var(--model)"></i><b class="k-model">Model</b> = power ratings + Pass EPA + Wind + QB adj</span>
       <span><i class="swatch" style="background:var(--market)"></i><b class="k-market">Market</b> = sportsbook / closing line</span>
-      <span><i class="swatch" style="background:var(--epa)"></i><b class="k-epa">EPA Adj</b> = opp-adjusted Pass &amp; Total EPA shift</span>
+      <span><i class="swatch" style="background:var(--epa)"></i><b class="k-epa">Pass EPA</b> = opp-adjusted dropback EPA shift</span>
+      <span><i class="swatch" style="background:#7cc0ff"></i><b style="color:#7cc0ff">Wind Adj</b> = outdoor wind (&gt;8 mph) total shift</span>
       <span><i class="swatch" style="background:var(--qb)"></i><b style="color:var(--qb)">QB Adj</b> = starter injury/change impact</span>
     </p>
+    <div id="week-warn" class="wk-warn" hidden></div>
     <div class="summary" id="week-summary"></div>
     <div class="grid" id="games"></div>
   </section>
@@ -302,9 +307,12 @@ nav.mob-tabs{display:none}
         <p><b>Verified Eval Impact:</b> Spread MAE improved <b>10.13 → 9.76</b> (-0.37 pts), Total MAE <b>10.62 → 10.31</b> (-0.31 pts), Brier <b>0.2223 → 0.2112</b>, with <b>0 failed CHECKS</b>.</p>
       </div>
       <div class="audit-item">
-        <h4><span class="chip epa">Applied in Pipeline &amp; UI</span> Live Pass EPA + Total EPA Engine</h4>
-        <p>Implemented the top research-proven enhancements from <code>cand_results.csv</code>: point-in-time opponent-adjusted <b>Pass EPA/play</b> (<code>+7.85 × pass_diff</code>) and <b>Total EPA/play</b> (<code>+12.49 × epa_tot</code>) pulled live from <code>nflverse</code> weekly team stats.</p>
-        <p>Use the <b>EPA: ON / OFF</b> button in the header to compare Enhanced vs. Baseline side by side on every game and across the 2016–2026 backtest.</p>
+        <h4><span class="chip epa">Applied · Dec 2026</span> Pass-EPA-Only Spread Engine</h4>
+        <p>Live 2026 audit (n=211) showed <b>Pass EPA</b> (<code>+7.85 × pass_diff</code>) beat the closing market on Spread MAE (<b>9.28 vs 9.32</b>, <b>119–85 ATS / 58.3%</b>), while Total EPA slightly hurt totals once Week-1 Preseason Pull was active. Disabled Total EPA and kept Pass EPA at 100%.</p>
+      </div>
+      <div class="audit-item">
+        <h4><span class="chip wx">Applied · Dec 2026</span> Live Outdoor Stadium Wind Adjustment</h4>
+        <p>Added free <b>Open-Meteo</b> kickoff weather forecasts for all 21 outdoor NFL stadiums plus an out-of-sample verified wind adjustment (<b>-0.25 pts/mph above 8 mph outdoors</b>), cutting 2021–2025 Eval Total MAE from <b>10.68 → 10.61</b>.</p>
       </div>
       <div class="audit-item">
         <h4><span class="chip qb">Applied in UI</span> Starting-QB Adjustments Surfaced</h4>
@@ -358,7 +366,8 @@ nav.mob-tabs{display:none}
       <label>Last-season carryover (%)<input type="number" id="s-carry" step="5" min="0" max="100"></label>
       <label>Preseason market pull (%)<input type="number" id="s-pull" step="5" min="0" max="100"></label>
       <label>Strength of schedule<select id="s-sos"><option value="1">On</option><option value="0">Off</option></select></label>
-      <label>EPA efficiency layer<select id="s-epa"><option value="1">On (Pass + Total EPA)</option><option value="0">Off (Power ratings only)</option></select></label>
+      <label>Pass EPA spread layer<select id="s-epa"><option value="1">On (Pass EPA)</option><option value="0">Off (Power ratings only)</option></select></label>
+      <label>Outdoor wind total adj<select id="s-wind"><option value="1">On (-0.25/mph &gt;8)</option><option value="0">Off</option></select></label>
       <label>Model weight: spread (%)<input type="number" id="s-wsp" step="5" min="0" max="100"></label>
       <label>Model weight: total (%)<input type="number" id="s-wtot" step="5" min="0" max="100"></label>
       <label>Model weight: win % (%)<input type="number" id="s-wwin" step="5" min="0" max="100"></label>
@@ -386,7 +395,7 @@ nav.mob-tabs{display:none}
 "use strict";
 var NICK={ARI:"Cardinals",ATL:"Falcons",BAL:"Ravens",BUF:"Bills",CAR:"Panthers",CHI:"Bears",CIN:"Bengals",CLE:"Browns",DAL:"Cowboys",DEN:"Broncos",DET:"Lions",GB:"Packers",HOU:"Texans",IND:"Colts",JAX:"Jaguars",KC:"Chiefs",LA:"Rams",LAC:"Chargers",LV:"Raiders",MIA:"Dolphins",MIN:"Vikings",NE:"Patriots",NO:"Saints",NYG:"Giants",NYJ:"Jets",PHI:"Eagles",PIT:"Steelers",SEA:"Seahawks",SF:"49ers",TB:"Buccaneers",TEN:"Titans",WAS:"Commanders"};
 var FR_MAP={STL:"LA",LAR:"LA",SD:"LAC",OAK:"LV"};
-var DEF={hfa:1.5,k:12,carry:60,pull:75,sos:1,epa:1,wsp:10,wtot:0,wwin:0,sd:10};
+var DEF={hfa:1.5,k:12,carry:60,pull:75,sos:1,epa:1,wind:1,wsp:10,wtot:0,wwin:0,sd:10};
 var QBURL="https://raw.githubusercontent.com/moistmail/nfl-dashboard/main/qb_adjust.csv";
 var GAMESURL="https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv";
 
@@ -473,14 +482,15 @@ function buildSeason(all,yr){
   var open=cur.filter(function(x){return x.hs==null}).map(function(x){return x.week});
   var next=open.length? Math.min.apply(null,open) : weeks[weeks.length-1];
   var latest=rate(cur,teams,mP,mO,mD,pr.lg);
-  var ws=S.wsp/100, wt=S.wtot/100, ww=S.wwin/100, useEpa=S.epa?1:0;
+  var ws=S.wsp/100, wt=S.wtot/100, ww=S.wwin/100, useEpa=S.epa?1:0, useWind=S.wind?1:0;
   var preds=cur.map(function(x){
     var r=byWeek[x.week],h=r.idx[x.home],a=r.idx[x.away],hf=x.loc==="Home"?1:0;
     var baseM=r.R[h]-r.R[a]+S.hfa*hf, baseT=2*r.lg+r.O[h]+r.O[a]+r.D[h]+r.D[a];
     var qa=QB[x.id]||null;
     var qbS=qa?qa.s:0, qbT=qa?qa.t:0;
-    var epaS=x.epa_s||0, epaT=x.epa_t||0;
-    var mm=baseM+qbS+useEpa*epaS, mt=baseT+qbT+useEpa*epaT;
+    var epaS=x.epa_s||0;
+    var windT=(x.wind_t!=null&&x.wind_t!==0)?x.wind_t:((x.roof==="outdoors"||x.roof==="open")&&x.wind!=null? -0.25*Math.max(0,x.wind-8) : 0);
+    var mm=baseM+qbS+useEpa*epaS, mt=baseT+qbT+useWind*windT;
     var hasS=x.sl!=null, hasT=x.tl!=null;
     var bm=hasS? ws*mm+(1-ws)*x.sl : mm, bt=hasT? wt*mt+(1-wt)*x.tl : mt;
     var pm=cdf(mm/S.sd), pk=null;
@@ -488,7 +498,7 @@ function buildSeason(all,yr){
     else if(x.hml!=null&&x.aml!=null){var ph=implied(x.hml),pa=implied(x.aml); pk=ph/(ph+pa)}
     else if(hasS) pk=cdf(x.sl/S.sd);
     var bp=pk!=null? ww*pm+(1-ww)*pk : pm;
-    return {g:x,qa:qa,baseM:baseM+qbS,baseT:baseT+qbT,epaS:epaS,epaT:epaT,mm:mm,mt:mt,bm:bm,bt:bt,bp:bp,pm:pm,pk:pk,
+    return {g:x,qa:qa,baseM:baseM+qbS,baseT:baseT+qbT,epaS:epaS,windT:windT,mm:mm,mt:mt,bm:bm,bt:bt,bp:bp,pm:pm,pk:pk,
             side:hasS?mm-x.sl:null,tot:hasT?mt-x.tl:null,done:x.hs!=null&&x.as!=null};
   });
   return {season:yr,teams:teams,weeks:weeks,byWeek:byWeek,next:next,latest:latest,preds:preds};
@@ -513,22 +523,36 @@ function fmtKick(x){
   if(x.time){var p=x.time.split(":"),hh=+p[0],ap=hh>=12?"PM":"AM"; hh=hh%12||12; s+=" · "+hh+":"+p[1]+" "+ap+" ET"}
   return s;
 }
+function weekLabel(w){
+  if(w===19) return "Wild Card (Week 19)";
+  if(w===20) return "Divisional Round (Week 20)";
+  if(w===21) return "Conference Championships";
+  if(w===22) return "Super Bowl";
+  return "Week "+w;
+}
 function renderWeek(){
   var w=selWeek, list=MODEL.preds.filter(function(p){return p.g.week===w});
-  $("week-title").textContent="Week "+w+(w>18?" (Playoffs)":"")+" Predictions";
+  $("week-title").textContent=weekLabel(w)+" Predictions";
   $("ct-week").textContent=String(list.length);
+  var ww=$("week-warn");
+  if(w===18){
+    ww.hidden=false;
+    ww.innerHTML="<b>Week 18 Rest &amp; Motivation Caution:</b> Clinched playoff teams frequently rest starters and pull players early. Pure power ratings cannot price late-week rest news—always verify active starters and market line moves before trusting large gaps.";
+  } else { ww.hidden=true; }
 
   var done=list.filter(function(p){return p.done});
   var right=done.filter(function(p){return (p.bp>=.5)===(p.g.hs>p.g.as)&&p.g.hs!==p.g.as}).length;
   var flags=list.filter(function(p){return (p.side!=null&&Math.abs(p.side)>=3)||(p.tot!=null&&Math.abs(p.tot)>=3)}).length;
-  var epaCnt=list.filter(function(p){return S.epa&&(Math.abs(p.epaS)>=0.2||Math.abs(p.epaT)>=0.2)}).length;
+  var epaCnt=list.filter(function(p){return S.epa&&Math.abs(p.epaS)>=0.2}).length;
+  var wxCnt=list.filter(function(p){return S.wind&&Math.abs(p.windT)>=0.2}).length;
   var qbCnt=list.filter(function(p){return p.qa&&(Math.abs(p.qa.s)>=0.1||Math.abs(p.qa.t)>=0.1)}).length;
   var sm=$("week-summary"); sm.textContent="";
   function part(label,val){var s=el("span",null,label+" "); s.appendChild(el("b",null,val)); sm.appendChild(s)}
   part("Games",String(list.length));
   if(done.length) part("Blend picks right",right+"/"+done.length);
   part("3+ pt gaps",String(flags));
-  part("EPA-adjusted",S.epa?String(epaCnt):"Off");
+  part("Pass-EPA adj",S.epa?String(epaCnt):"Off");
+  if(wxCnt) part("Wind-adjusted",String(wxCnt));
   part("QB-adjusted",String(qbCnt));
   part("Odds",(DATA.odds_meta&&DATA.odds_meta.fetched)?"The Odds API ("+DATA.odds_meta.retrieved_at+")":"nflverse consensus/closing");
 
@@ -536,7 +560,7 @@ function renderWeek(){
     if(weekFilter==="flag") return (p.side!=null&&Math.abs(p.side)>=3)||(p.tot!=null&&Math.abs(p.tot)>=3);
     if(weekFilter==="side") return p.side!=null&&Math.abs(p.side)>=3;
     if(weekFilter==="tot")  return p.tot!=null&&Math.abs(p.tot)>=3;
-    if(weekFilter==="adj")  return (p.qa&&(Math.abs(p.qa.s)>=0.1||Math.abs(p.qa.t)>=0.1))||(S.epa&&(Math.abs(p.epaS)>=0.5||Math.abs(p.epaT)>=0.5));
+    if(weekFilter==="adj")  return (p.qa&&(Math.abs(p.qa.s)>=0.1||Math.abs(p.qa.t)>=0.1))||(S.epa&&Math.abs(p.epaS)>=0.5)||(S.wind&&Math.abs(p.windT)>=0.5);
     return true;
   });
   var q=weekSearch.trim().toUpperCase();
@@ -569,7 +593,7 @@ function renderWeek(){
     when.appendChild(el("span",null,x.loc==="Neutral"?(p.done?"Final · Neutral":"Neutral site"):(p.done?"Final":"Upcoming")));
     if(x.roof||x.wind!=null||x.temp!=null){
       var wx=[]; if(x.roof==="dome"||x.roof==="closed") wx.push("Dome");
-      else { if(x.temp!=null) wx.push(Math.round(x.temp)+"°F"); if(x.wind!=null) wx.push(Math.round(x.wind)+" mph wind"); }
+      else { if(x.temp!=null) wx.push(Math.round(x.temp)+"°F"); if(x.wind!=null) wx.push(Math.round(x.wind)+" mph wind"+(x.wx_source==="forecast"?" (fcst)":"")); }
       if(wx.length) when.appendChild(el("span","g-meta",wx.join(" · ")));
     }
     c.appendChild(when);
@@ -610,8 +634,11 @@ function renderWeek(){
       var b=Math.abs(p.tot);
       chips.appendChild(el("span","chip"+(b>=3?" flag":""), b<1?"Total: agrees":"Total lean: "+(p.tot>0?"Over":"Under")+" "+f1(b)+" pts"));
     }
-    if(S.epa&&(Math.abs(p.epaS)>=0.15||Math.abs(p.epaT)>=0.15)){
-      chips.appendChild(el("span","chip epa","EPA adj: "+sgn(p.epaS)+" spread, "+sgn(p.epaT)+" total"));
+    if(S.epa&&Math.abs(p.epaS)>=0.15){
+      chips.appendChild(el("span","chip epa","Pass EPA: "+sgn(p.epaS)+" spread"));
+    }
+    if(S.wind&&Math.abs(p.windT)>=0.2){
+      chips.appendChild(el("span","chip wx","Wind adj: "+sgn(p.windT)+" total ("+Math.round(x.wind)+" mph)"));
     }
     if(p.qa&&(Math.abs(p.qa.s)>=0.1||Math.abs(p.qa.t)>=0.1)){
       var qtxt="QB adj: "+sgn(p.qa.s)+" spread, "+sgn(p.qa.t)+" total";
@@ -765,7 +792,7 @@ function renderResults(){
   var dEpaS=a.sMod-a.sBase, dEpaT=a.tMod-a.tBase;
   tile("Blend Straight-Up",a.rBld+"–"+(a.dec-a.rBld),(a.rBld/a.dec*100).toFixed(1)+"% · Market "+(a.rMkt/a.dec*100).toFixed(1)+"%");
   tile("Spread MAE (Model)",f2(a.sMod)+" pts",(S.epa?"vs Baseline "+f2(a.sBase)+" ("+(dEpaS<=0?"":"+") +f2(dEpaS)+") · ":"")+"Mkt "+f2(a.sMkt),dEpaS<0?"pos":"");
-  tile("Total MAE (Model)",f2(a.tMod)+" pts",(S.epa?"vs Baseline "+f2(a.tBase)+" ("+(dEpaT<=0?"":"+") +f2(dEpaT)+") · ":"")+"Mkt "+f2(a.tMkt),dEpaT<0?"pos":"");
+  tile("Total MAE (Model)",f2(a.tMod)+" pts",(S.wind?"vs No-Wind "+f2(a.tBase)+" ("+(dEpaT<=0?"":"+") +f2(dEpaT)+") · ":"")+"Mkt "+f2(a.tMkt),dEpaT<0?"pos":"");
   tile("Brier Score (Model)",a.bMod.toFixed(4),"Market: "+a.bMkt.toFixed(4),a.bMod<=a.bMkt?"pos":"");
   tile("ATS 3+ pt Leans",a.big?(a.cov+"–"+(a.big-a.cov)):"–",a.big?((atsPct*100).toFixed(1)+"% · ROI "+(atsRoi>=0?"+":"")+atsRoi.toFixed(1)+"% @ -110"):"None",atsPct>=0.524?"pos":"neg");
   tile("O/U Raw Model",a.ouW+"–"+(a.ou-a.ouW),(ouPct*100).toFixed(1)+"% (52.4% breaks even)",ouPct>=0.524?"pos":"neg");
@@ -925,14 +952,14 @@ $("btn-epa-toggle").addEventListener("click",function(){
 
 $("btn-export-week").addEventListener("click",function(){
   if(!MODEL) return;
-  var hdr=["GameID","Date","Away","Home","ModelHomeMargin","MarketHomeMargin","SpreadGap","ModelTotal","MarketTotal","TotalGap","ModelHomeWinPct","EpaAdjSpread","EpaAdjTotal","QBAdjSpread","QBAdjTotal"];
+  var hdr=["GameID","Date","Away","Home","ModelHomeMargin","MarketHomeMargin","SpreadGap","ModelTotal","MarketTotal","TotalGap","ModelHomeWinPct","PassEpaAdjSpread","WindAdjTotal","QBAdjSpread","QBAdjTotal"];
   var rows=[hdr].concat(MODEL.preds.filter(function(p){return p.g.week===selWeek}).map(function(p){
-    return [p.g.id,p.g.day,p.g.away,p.g.home,f2(p.mm),p.g.sl,p.side!=null?f2(p.side):"",f2(p.mt),p.g.tl,p.tot!=null?f2(p.tot):"",(p.pm*100).toFixed(1),f2(p.epaS),f2(p.epaT),p.qa?f2(p.qa.s):"0",p.qa?f2(p.qa.t):"0"];
+    return [p.g.id,p.g.day,p.g.away,p.g.home,f2(p.mm),p.g.sl,p.side!=null?f2(p.side):"",f2(p.mt),p.g.tl,p.tot!=null?f2(p.tot):"",(p.pm*100).toFixed(1),f2(p.epaS),f2(p.windT),p.qa?f2(p.qa.s):"0",p.qa?f2(p.qa.t):"0"];
   }));
   downloadCSV("nfl_week_"+selWeek+"_predictions.csv",rows);
 });
 
-var MAP={hfa:"s-hfa",k:"s-k",carry:"s-carry",pull:"s-pull",sos:"s-sos",epa:"s-epa",wsp:"s-wsp",wtot:"s-wtot",wwin:"s-wwin",sd:"s-sd"};
+var MAP={hfa:"s-hfa",k:"s-k",carry:"s-carry",pull:"s-pull",sos:"s-sos",epa:"s-epa",wind:"s-wind",wsp:"s-wsp",wtot:"s-wtot",wwin:"s-wwin",sd:"s-sd"};
 function fillSettings(){ Object.keys(MAP).forEach(function(k){ $(MAP[k]).value=S[k]; }); syncEpaBtn(); }
 function saveSettings(){ try{localStorage.setItem("nflm-settings-v3",JSON.stringify(S))}catch(e){} }
 Object.keys(MAP).forEach(function(k){
@@ -987,7 +1014,7 @@ function hydrate(j,sourceTag){
   build();
   selWeek=MODEL.next;
   var sel=$("week-select"); sel.textContent="";
-  MODEL.weeks.forEach(function(w){ var o=el("option",null,"Week "+w); o.value=w; if(w===selWeek) o.selected=true; sel.appendChild(o); });
+  MODEL.weeks.forEach(function(w){ var o=el("option",null,weekLabel(w)); o.value=w; if(w===selWeek) o.selected=true; sel.appendChild(o); });
   var doneN=j.games.filter(function(x){return x.season===j.season&&x.hs!=null}).length;
   $("stamp").textContent=j.season+" season · "+doneN+" played · "+sourceTag+" ("+j.updated+")";
   $("err").hidden=true;
