@@ -43,6 +43,18 @@ TEAM_STATS_URL = "https://github.com/nflverse/nflverse-data/releases/download/st
 ODDS_API_URL = "https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds/"
 
 TEAM_ALIAS = {"STL": "LA", "LAR": "LA", "SD": "LAC", "OAK": "LV", "LAS": "LV", "HST": "HOU", "AZ": "ARI"}
+DOME_TEAMS = {"ARI", "ATL", "DAL", "DET", "HOU", "IND", "LA", "LAC", "LV", "MIN", "NO"}
+OUTDOOR_STADIUMS = {
+    "BAL": (39.2780, -76.6227), "BUF": (42.7738, -78.7870), "CAR": (35.2258, -80.8528),
+    "CHI": (41.8623, -87.6167), "CIN": (39.0954, -84.5160), "CLE": (41.5061, -81.6995),
+    "DEN": (39.7439, -105.0201), "GB": (44.5013, -88.0622), "JAX": (30.3239, -81.6373),
+    "KC": (39.0489, -94.4839), "MIA": (25.9580, -80.2389), "NE": (42.0909, -71.2643),
+    "NYG": (40.8135, -74.0745), "NYJ": (40.8135, -74.0745), "PHI": (39.9008, -75.1675),
+    "PIT": (40.4468, -80.0158), "SEA": (47.5952, -122.3316), "SF": (37.4032, -121.9698),
+    "TB": (27.9759, -82.5033), "TEN": (36.1665, -86.7713), "WAS": (38.9076, -76.8645),
+}
+WIND_COEF = -0.25
+WIND_THRESH = 8.0
 FULL_TO_ABBR = {
     "Arizona Cardinals": "ARI", "Atlanta Falcons": "ATL", "Baltimore Ravens": "BAL",
     "Buffalo Bills": "BUF", "Carolina Panthers": "CAR", "Chicago Bears": "CHI",
@@ -212,7 +224,7 @@ def load_team_epa(cache_dir: Path, seasons: list[int], current_season: int) -> p
 
 def compute_pit_epa(
     df: pd.DataFrame, epa_df: pd.DataFrame, first_season: int, current_season: int,
-    ke: float = 6.0, carry: float = 0.5, coef_pass: float = 7.85, coef_tot: float = 12.49,
+    ke: float = 6.0, carry: float = 0.5, coef_pass: float = 7.85, coef_tot: float = 0.0,
 ) -> tuple[pd.DataFrame, dict[str, dict[str, float]]]:
     df = df.copy()
     df["epa_s"] = 0.0
@@ -276,6 +288,67 @@ def compute_pit_epa(
                     df.at[idx_row, "epa_s"] = round(coef_pass * pass_diff, 3)
                     df.at[idx_row, "epa_t"] = round(coef_tot * epa_tot, 3)
     return df, latest_team_epa
+
+
+def apply_live_weather(df: pd.DataFrame, current_season: int) -> int:
+    """Fetch free Open-Meteo kickoff forecasts for upcoming outdoor NFL games (next 14 days)."""
+    today = dt.date.today()
+    horizon = today + dt.timedelta(days=14)
+    fetched = 0
+    mask = (df["season"] == current_season) & df["hs"].isna()
+    for i in df[mask].index:
+        home = df.at[i, "home"]
+        loc = df.at[i, "loc"]
+        roof = str(df.at[i, "roof"] or "").strip().lower()
+        if not roof:
+            roof = "dome" if home in DOME_TEAMS else "outdoors"
+            df.at[i, "roof"] = roof
+        if loc == "Neutral" or roof in ("dome", "closed") or home not in OUTDOOR_STADIUMS:
+            continue
+        day_s = str(df.at[i, "day"] or "")[:10]
+        try:
+            gd = dt.date.fromisoformat(day_s)
+        except ValueError:
+            continue
+        if gd < today or gd > horizon:
+            continue
+        lat, lon = OUTDOOR_STADIUMS[home]
+        tm_s = str(df.at[i, "time"] or "13:00").strip()
+        hr = tm_s.split(":")[0].zfill(2) if ":" in tm_s else "13"
+        target_ts = f"{day_s}T{hr}:00"
+        try:
+            r = requests.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": lat, "longitude": lon,
+                    "hourly": "temperature_2m,wind_speed_10m",
+                    "temperature_unit": "fahrenheit", "wind_speed_unit": "mph",
+                    "timezone": "America/New_York",
+                    "start_date": day_s, "end_date": day_s,
+                },
+                timeout=12,
+            )
+            if not r.ok:
+                continue
+            h_data = r.json().get("hourly", {})
+            times = h_data.get("time", [])
+            if target_ts in times:
+                idx = times.index(target_ts)
+                df.at[i, "temp"] = round(float(h_data["temperature_2m"][idx]), 1)
+                df.at[i, "wind"] = round(float(h_data["wind_speed_10m"][idx]), 1)
+                df.at[i, "wx_source"] = "forecast"
+                fetched += 1
+        except Exception:
+            continue
+    return fetched
+
+
+def calc_wind_total_adj(roof: Any, wind: Any) -> float:
+    r = str(roof or "").strip().lower()
+    w = clean_num(wind)
+    if w is None or r not in ("outdoors", "open"):
+        return 0.0
+    return round(WIND_COEF * max(0.0, w - WIND_THRESH), 2)
 
 
 def apply_live_odds(df: pd.DataFrame, current_season: int, api_key: str) -> dict[str, Any]:
@@ -403,11 +476,14 @@ def main() -> None:
     })
     df["live_hwp"] = np.nan
     df["odds_source"] = np.where(df["sl"].notna(), "nflverse", "none")
+    df["wx_source"] = np.where(df["wind"].notna(), "nflverse", "")
 
-    # 2. Point-in-time EPA
+    # 2. Point-in-time EPA (Pass EPA for spreads; Total EPA disabled per Dec 2026 audit) + Live Stadium Weather
     epa_df = load_team_epa(cache_dir, list(range(args.first_season - 1, season + 1)), season)
     df, latest_team_epa = compute_pit_epa(df, epa_df, args.first_season, season)
-    print(f"Loaded {len(df)} games, {len(qb_map)} QB adjustments, {len(epa_df)} team-game EPA rows ({args.first_season}-{season}).")
+    wx_cnt = apply_live_weather(df, season)
+    df["wind_t"] = [calc_wind_total_adj(r, w) for r, w in zip(df["roof"], df["wind"])]
+    print(f"Loaded {len(df)} games, {len(qb_map)} QB adj, {len(epa_df)} EPA rows, {wx_cnt} live outdoor weather forecasts ({args.first_season}-{season}).")
 
     # 3. Optional Live Odds
     odds_meta = {"fetched": False, "retrieved_at": None, "credits_remaining": None, "matched": 0}
@@ -452,7 +528,7 @@ def main() -> None:
         qa = qb_map.get(g["id"])
         qb_s, qb_t = (qa["s"], qa["t"]) if qa else (0.0, 0.0)
         mm = base_m + qb_s + float(g["epa_s"])
-        mt = base_t + qb_t + float(g["epa_t"])
+        mt = base_t + qb_t + float(g["epa_t"]) + float(g["wind_t"])
         sl_v, tl_v = clean_num(g["sl"]), clean_num(g["tl"])
         sg = round(mm - sl_v, 2) if sl_v is not None else None
         tg = round(mt - tl_v, 2) if tl_v is not None else None
@@ -462,7 +538,7 @@ def main() -> None:
             "ModelHomeMgn": round(mm, 2), "MarketHomeMgn": sl_v, "SpreadGap": sg,
             "ModelTotal": round(mt, 2), "MarketTotal": tl_v, "TotalGap": tg,
             "ModelHomeWin": round(norm_cdf(mm / args.sd) * 100.0, 1),
-            "EpaAdjSpread": round(float(g["epa_s"]), 2), "EpaAdjTotal": round(float(g["epa_t"]), 2),
+            "EpaAdjSpread": round(float(g["epa_s"]), 2), "WindAdjTotal": round(float(g["wind_t"]), 2),
             "QBAdjSpread": round(qb_s, 2), "QBAdjTotal": round(qb_t, 2),
             "Flag3Pt": "YES" if ((sg is not None and abs(sg) >= 3) or (tg is not None and abs(tg) >= 3)) else "",
             "OddsSource": g["odds_source"],
@@ -482,6 +558,7 @@ def main() -> None:
             "sl": clean_num(rec["sl"]), "tl": clean_num(rec["tl"]),
             "aml": clean_num(rec["aml"]), "hml": clean_num(rec["hml"]),
             "roof": rec["roof"], "temp": clean_num(rec["temp"]), "wind": clean_num(rec["wind"]),
+            "wx_source": rec["wx_source"], "wind_t": round(float(rec["wind_t"]), 2),
             "live_hwp": clean_num(rec["live_hwp"]), "odds_source": rec["odds_source"],
             "epa_s": round(float(rec["epa_s"]), 3), "epa_t": round(float(rec["epa_t"]), 3),
         })
