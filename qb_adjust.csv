@@ -240,21 +240,21 @@ game_id,week,home_qb,home_assumed,home_delta,away_qb,away_assumed,away_delta,adj
 2026_16_JAX_DAL,16,Dak Prescott,0,0.0,Trevor Lawrence,0,0.0,0.0,0.0
 2026_16_NYG_DET,16,Jared Goff,0,-0.0,J.J. McCarthy,0,-0.0795,1.22,-0.54
 2026_17_BAL_CIN,17,Joe Burrow,0,0.0299,Jacoby Brissett,0,-0.0599,1.38,-0.2
+2026_17_WAS_JAX,17,Trevor Lawrence,0,0.0,Jayden Daniels,0,0.0195,-0.3,0.13
+2026_17_KC_LAC,17,Justin Herbert,0,0.0146,Patrick Mahomes,0,0.029,-0.22,0.3
 2026_17_NO_ATL,17,Daniel Jones,0,-0.0235,Spencer Rattler,0,-0.0654,0.64,-0.61
 2026_17_SEA_CAR,17,Bryce Young,0,0.0,Sam Darnold,0,0.0044,-0.07,0.03
 2026_17_IND_CLE,17,Shedeur Sanders,0,-0.0576,Anthony Richardson,0,-0.0209,-0.56,-0.53
 2026_17_NYG_DAL,17,Dak Prescott,0,0.0,J.J. McCarthy,0,-0.0766,1.18,-0.52
-2026_17_WAS_JAX,17,Trevor Lawrence,0,0.0,Jayden Daniels,0,0.0195,-0.3,0.13
-2026_17_KC_LAC,17,Justin Herbert,0,0.0146,Patrick Mahomes,0,0.029,-0.22,0.3
 2026_17_BUF_MIA,17,Kyle McCord,0,-0.1379,Josh Allen,0,0.0038,-2.18,-0.91
-2026_17_DEN_NE,17,Tommy DeVito,0,-0.1991,Bo Nix,0,0.0047,-3.13,-1.32
 2026_17_MIN_NYJ,17,Geno Smith,0,0.0102,Kirk Cousins,0,0.0664,-0.86,0.52
 2026_17_LA_TB,17,Baker Mayfield,0,0.0195,Matthew Stafford,0,0.0,0.3,0.13
 2026_17_PIT_TEN,17,Cam Ward,0,0.0,Will Howard,0,-0.2555,3.93,-1.74
 2026_17_LV_ARI,17,Kedon Slovis,0,-0.1374,Fernando Mendoza,0,-0.0706,-1.03,-1.42
 2026_17_DET_CHI,17,Caleb Williams,0,0.0099,Jared Goff,0,0.0,0.15,0.07
-2026_17_PHI_SF,17,Brock Purdy,0,0.0472,Joe Milton III,0,-0.1128,2.46,-0.45
-2026_17_HOU_GB,17,Jordan Love,0,0.0158,C.J. Stroud,0,0.012,0.06,0.19
+2026_17_PHI_SF,17,Brock Purdy,0,0.0472,Joe Milton III,0,-0.1108,2.43,-0.43
+2026_17_DEN_NE,17,Tommy DeVito,0,-0.1991,Bo Nix,0,0.0047,-3.13,-1.32
+2026_17_HOU_GB,17,Jordan Love,0,0.0158,C.J. Stroud,0,0.0119,0.06,0.19
 2026_18_SF_ARI,18,Kedon Slovis,1,-0.1324,Brock Purdy,1,0.0455,-2.74,-0.59
 2026_18_PIT_BAL,18,Jacoby Brissett,1,-0.0578,Will Howard,1,-0.2464,2.9,-2.07
 2026_18_NYJ_BUF,18,Josh Allen,1,0.0036,Geno Smith,1,0.0099,-0.1,0.09
@@ -262,12 +262,12 @@ game_id,week,home_qb,home_assumed,home_delta,away_qb,away_assumed,away_delta,adj
 2026_18_CLE_CIN,18,Joe Burrow,1,0.0288,Shedeur Sanders,1,-0.0555,1.3,-0.18
 2026_18_LAC_DEN,18,Bo Nix,1,0.0046,Justin Herbert,1,0.0141,-0.15,0.13
 2026_18_DET_GB,18,Jordan Love,1,0.0152,Jared Goff,1,0.0,0.23,0.1
-2026_18_TEN_HOU,18,C.J. Stroud,1,0.0116,Cam Ward,1,0.0,0.18,0.08
+2026_18_TEN_HOU,18,C.J. Stroud,1,0.0115,Cam Ward,1,0.0,0.18,0.08
 2026_18_JAX_IND,18,Anthony Richardson,1,-0.0202,Trevor Lawrence,1,0.0,-0.31,-0.14
 2026_18_LV_KC,18,Patrick Mahomes,1,0.028,Fernando Mendoza,1,-0.0681,1.48,-0.27
 2026_18_SEA_LA,18,Matthew Stafford,1,0.0,Sam Darnold,1,0.0042,-0.06,0.03
 2026_18_CHI_MIN,18,Kirk Cousins,1,0.064,Caleb Williams,1,0.0096,0.84,0.5
 2026_18_MIA_NE,18,Tommy DeVito,1,-0.192,Kyle McCord,1,-0.133,-0.91,-2.21
 2026_18_TB_NO,18,Spencer Rattler,1,-0.063,Baker Mayfield,1,0.0188,-1.26,-0.3
-2026_18_PHI_NYG,18,J.J. McCarthy,1,-0.0738,Joe Milton III,1,-0.1088,0.54,-1.24
+2026_18_PHI_NYG,18,J.J. McCarthy,1,-0.0738,Joe Milton III,1,-0.1068,0.51,-1.23
 2026_18_DAL_WAS,18,Jayden Daniels,1,0.0188,Dak Prescott,1,0.0,0.29,0.13
